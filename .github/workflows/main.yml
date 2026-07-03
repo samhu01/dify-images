@@ -1,0 +1,60 @@
+name: Pull Dify Docker Images
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pull-and-save:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull all Dify images
+        run: |
+          docker pull langgenius/dify-api:1.15.0
+          docker pull langgenius/dify-web:1.15.0
+          docker pull langgenius/dify-sandbox:0.2.15
+          docker pull langgenius/dify-plugin-daemon:0.6.3-local
+          docker pull postgres:15-alpine
+          docker pull redis:6-alpine
+          docker pull nginx:latest
+          docker pull semitechnologies/weaviate:1.27.0
+          docker pull ubuntu/squid:latest
+          docker pull busybox:latest
+
+      - name: Save images to tar files
+        run: |
+          mkdir -p dify-images
+          docker save langgenius/dify-api:1.15.0 -o dify-images/dify-api.tar
+          docker save langgenius/dify-web:1.15.0 -o dify-images/dify-web.tar
+          docker save langgenius/dify-sandbox:0.2.15 -o dify-images/dify-sandbox.tar
+          docker save langgenius/dify-plugin-daemon:0.6.3-local -o dify-images/dify-plugin-daemon.tar
+          docker save postgres:15-alpine -o dify-images/postgres.tar
+          docker save redis:6-alpine -o dify-images/redis.tar
+          docker save nginx:latest -o dify-images/nginx.tar
+          docker save semitechnologies/weaviate:1.27.0 -o dify-images/weaviate.tar
+          docker save ubuntu/squid:latest -o dify-images/squid.tar
+          docker save busybox:latest -o dify-images/busybox.tar
+
+      - name: Create import script
+        run: |
+          cat > dify-images/import-to-nas.sh << 'SCRIPT'
+          #!/bin/bash
+          echo "=== Dify 镜像导入脚本 ==="
+          echo "在 NAS SSH 中执行此脚本"
+          echo ""
+          for tar in *.tar; do
+            echo "正在导入: $tar"
+            docker load -i "$tar"
+            echo "完成: $tar"
+            echo "---"
+          done
+          echo "全部镜像导入完成！"
+          echo "现在可以运行: cd /volume1/docker/dify && sudo docker compose up -d"
+          SCRIPT
+          chmod +x dify-images/import-to-nas.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dify-docker-images
+          path: dify-images/
+          retention-days: 7
